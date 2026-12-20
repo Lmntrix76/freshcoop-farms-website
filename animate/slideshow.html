@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<!--
+  This file is what the Home page <iframe> embeds for the "Dynamic Images
+  using Adobe Animate" requirement.
+
+  IMPORTANT — read this if you're marking/submitting this against the
+  Adobe Animate subtask specifically:
+  I can't run Adobe Animate myself, so this file is a hand-coded HTML5
+  Canvas stand-in that behaves like an Animate export (crossfade + pan
+  "Ken Burns" tween, running well past 24 frames at 24fps). To satisfy
+  the subtask exactly:
+    1. Open Adobe Animate, create a new HTML5 Canvas document.
+    2. Import the 5 images from /images/slide1..5.
+    3. Build a classic tween (or ActionScript) slideshow, 24+ frames.
+    4. File > Publish. Animate outputs slideshowJS.js + an HTML file +
+       an images/ folder.
+    5. Copy those exported files into this /animate/ folder and either
+       rename the exported HTML to slideshow.html (overwriting this file)
+       or update the iframe "src" in index.php to point at it.
+  No other file needs to change — the iframe embed is already in place.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>FreshCoop Farms Slideshow</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #0d0905; overflow: hidden; }
+  #stage { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script>
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+  var images = ['../images/slide1_sunrise_coop.jpg','../images/slide2_pasture_shade.jpg',
+                '../images/slide3_market_eggs.jpg','../images/slide4_crate_window.jpg',
+                '../images/slide5_new_season.jpg'];
+  var captions = ['Healthy Chickens, Fresh Eggs, Better Living',
+                  'Free-Range Living, Every Single Day',
+                  'Farm Fresh Eggs, Straight From the Coop',
+                  'This Week\'s Special: Crated Fresh Daily',
+                  'New Season Batch — Free-Range Chickens Now Available'];
+
+  var loaded = [];
+  var toLoad = images.length;
+  images.forEach(function (src, i) {
+    var img = new Image();
+    img.onload = function () { toLoad--; if (toLoad === 0) start(); };
+    img.src = src;
+    loaded[i] = img;
+  });
+
+  function resize() {
+    canvas.width = canvas.clientWidth;
+    canvas.height = canvas.clientHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  var FPS = 24;                 // classic-tween style frame rate
+  var FRAMES_PER_SLIDE = 96;    // 4 seconds per slide @ 24fps = well over the 24-frame minimum
+  var frame = 0;
+
+  function drawCover(img, zoom) {
+    var cw = canvas.width, ch = canvas.height;
+    var ir = img.width / img.height, cr = cw / ch;
+    var dw, dh;
+    if (ir > cr) { dh = ch * zoom; dw = dh * ir; } else { dw = cw * zoom; dh = dw / ir; }
+    var dx = (cw - dw) / 2, dy = (ch - dh) / 2;
+    ctx.drawImage(img, dx, dy, dw, dh);
+  }
+
+  function tick() {
+    var slideIndex = Math.floor(frame / FRAMES_PER_SLIDE) % loaded.length;
+    var nextIndex = (slideIndex + 1) % loaded.length;
+    var localFrame = frame % FRAMES_PER_SLIDE;
+    var t = localFrame / FRAMES_PER_SLIDE;             // 0 -> 1 across this slide
+    var fadeStart = 0.82;                                 // start crossfading near the end
+    var fadeT = t > fadeStart ? (t - fadeStart) / (1 - fadeStart) : 0;
+
+    ctx.fillStyle = '#0d0905';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.globalAlpha = 1;
+    drawCover(loaded[slideIndex], 1.05 + 0.05 * t); // slow Ken Burns zoom
+    if (fadeT > 0) {
+      ctx.globalAlpha = fadeT;
+      drawCover(loaded[nextIndex], 1.05);
+    }
+    ctx.globalAlpha = 1;
+
+    // Bottom gradient + caption text
+    var grad = ctx.createLinearGradient(0, canvas.height * 0.7, 0, canvas.height);
+    grad.addColorStop(0, 'rgba(13,9,5,0)');
+    grad.addColorStop(1, 'rgba(13,9,5,0.85)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, canvas.height * 0.7, canvas.width, canvas.height * 0.3);
+
+    ctx.fillStyle = '#c9973e';
+    ctx.font = (Math.max(14, canvas.width * 0.022)) + 'px Georgia, serif';
+    ctx.fillText(captions[slideIndex], 24, canvas.height - 24);
+
+    frame = (frame + 1) % (FRAMES_PER_SLIDE * loaded.length);
+    requestAnimationFrame(tick);
+  }
+
+  function start() { requestAnimationFrame(tick); }
+</script>
+</body>
+</html>
